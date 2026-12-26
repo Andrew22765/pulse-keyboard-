@@ -64,8 +64,7 @@ public class PulseInputMethodService extends InputMethodService {
         LinearLayout.LayoutParams s = new LinearLayout.LayoutParams(-1,dp(34)); s.topMargin=dp(2); root.addView(space,s);
     }
     private TextView key(String text, Runnable action) {
-        TextView t = chip(text, key, ink, action); t.setTextSize(20); t.setTypeface(Typeface.DEFAULT,Typeface.MEDIUM);
-        return t;
+        TextView t = chip(text, key, ink, action); t.setTextSize(20); t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
     }
     private TextView chip(String text, int color, int fg, Runnable action) {
         TextView t = new TextView(this); t.setText(text); t.setTextColor(fg); t.setTextSize(15);
