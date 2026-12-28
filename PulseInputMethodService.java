@@ -1,4 +1,3 @@
-
 package com.pulse.keyboard;
 
 import android.inputmethodservice.InputMethodService;
@@ -11,659 +10,256 @@ import android.view.View;
 import android.view.MotionEvent;
 import android.view.Gravity;
 import android.view.inputmethod.InputConnection;
-import android.widget.LinearLayout;
-import android.widget.TextView;
-import android.widget.SeekBar;
-import android.widget.GridView;
-import android.widget.BaseAdapter;
-import android.widget.AbsListView;
+import android.widget.*;
 import android.app.AlertDialog;
-
 import java.util.HashMap;
 import java.util.Map;
 
 public class PulseInputMethodService extends InputMethodService {
-
-    private boolean english = false;
-    private boolean symbols = false;
-    private boolean animations = true;
-
-    private LinearLayout root;
-    private LinearLayout suggestionBar;
-
+    private boolean english = false, symbols = false, animations = true;
+    private LinearLayout root, suggestionBar;
     private String currentWord = "";
     private float downX;
-
-    private int heightScale = 100;
-    private int transparency = 88;
-    private int themeIndex = 0;
-
+    private int heightScale = 100, transparency = 88, themeIndex = 0;
     private int bg, key, accent, ink;
 
     private final int[][] themes = {
-        {0xFF1B1B29, 0xFF3B394D, 0xFFD0BCFF, 0xFFF7F1FF},
-        {0xFF101820, 0xFF263B50, 0xFF64D8CB, 0xFFFFFFFF},
-        {0xFF24152F, 0xFF49305C, 0xFFFF8AC9, 0xFFFFFFFF},
-        {0xFF17251D, 0xFF304D3B, 0xFF9BE7A5, 0xFFFFFFFF},
-        {0xFF202020, 0xFF424242, 0xFFFFFFFF, 0xFFFFFFFF}
+        {0xFF1B1B29,0xFF3B394D,0xFFD0BCFF,0xFFF7F1FF},
+        {0xFF101820,0xFF263B50,0xFF64D8CB,0xFFFFFFFF},
+        {0xFF24152F,0xFF49305C,0xFFFF8AC9,0xFFFFFFFF},
+        {0xFF17251D,0xFF304D3B,0xFF9BE7A5,0xFFFFFFFF},
+        {0xFF202020,0xFF424242,0xFFFFFFFF,0xFFFFFFFF}
     };
-
-    private final Map<String, String> corrections = new HashMap<>();
-
+    private final Map<String,String> corrections = new HashMap<>();
     private final String[] dictionary = {
-        "привет", "приветик", "приветствие",
-        "пока", "пожалуйста", "спасибо",
-        "сегодня", "завтра", "вчера", "сейчас",
-        "работа", "работает", "работать",
-        "клавиатура", "телефон", "компьютер",
-        "сообщение", "программа", "приложение",
-        "разработка", "настройки", "хорошо",
-        "отлично", "можно", "нужно", "почему",
-        "потому", "давай", "люблю",
-        "hello", "help", "keyboard", "phone",
-        "computer", "thanks", "thank", "please",
-        "good", "morning", "night", "today",
-        "tomorrow", "beautiful", "working",
-        "application", "settings", "message"
+        "привет","приветик","приветствие","пока","пожалуйста","спасибо",
+        "сегодня","завтра","вчера","сейчас","работа","работает","работать",
+        "клавиатура","телефон","компьютер","сообщение","программа",
+        "приложение","разработка","настройки","хорошо","отлично","можно",
+        "нужно","почему","потому","давай","люблю","hello","help","keyboard",
+        "phone","computer","thanks","thank","please","good","morning","night",
+        "today","tomorrow","beautiful","working","application","settings","message"
     };
-
     private final String[] emojis = {
-        "😀","😃","😄","😁","😆","😅","😂","🤣",
-        "😊","😇","🙂","🙃","😉","😍","🥰","😘",
-        "😎","🤩","🥳","😭","😡","🤬","🤔","🤨",
-        "😴","🥱","🤯","😱","😈","💀","👻","🤖",
-        "❤️","🧡","💛","💚","💙","💜","🖤","🤍",
-        "🔥","✨","⭐","🌙","⚡","💯","🎉","🎮",
-        "👍","👎","👏","🙏","💪","🤝","🫶","👀",
-        "🐱","🐶","🐼","🦊","🍕","🍔","🚀","💎"
+        "😀","😃","😄","😁","😆","😅","😂","🤣","😊","😇","🙂","🙃","😉","😍","🥰","😘",
+        "😎","🤩","🥳","😭","😡","🤬","🤔","🤨","😴","🥱","🤯","😱","😈","💀","👻","🤖",
+        "❤️","🧡","💛","💚","💙","💜","🖤","🤍","🔥","✨","⭐","🌙","⚡","💯","🎉","🎮",
+        "👍","👎","👏","🙏","💪","🤝","🫶","👀","🐱","🐶","🐼","🦊","🍕","🍔","🚀","💎"
     };
 
-    private int dp(float value) {
-        return (int)(value *
-            getResources().getDisplayMetrics().density + 0.5f);
+    private int dp(float v) {
+        return (int)(v * getResources().getDisplayMetrics().density + 0.5f);
     }
 
     private void loadSettings() {
-        SharedPreferences p =
-            getSharedPreferences("pulse_settings", MODE_PRIVATE);
-
-        heightScale = p.getInt("height", 100);
-        transparency = p.getInt("transparency", 88);
-        themeIndex = p.getInt("theme", 0);
-        animations = p.getBoolean("animations", true);
-
-        themeIndex = Math.max(0,
-            Math.min(themeIndex, themes.length - 1));
-
-        corrections.put("превет", "привет");
-        corrections.put("спосибо", "спасибо");
-        corrections.put("пажалуйста", "пожалуйста");
-        corrections.put("севодня", "сегодня");
-        corrections.put("завтро", "завтра");
-        corrections.put("привт", "привет");
-        corrections.put("teh", "the");
-        corrections.put("helo", "hello");
-        corrections.put("thnaks", "thanks");
-        corrections.put("recieve", "receive");
-
+        SharedPreferences p = getSharedPreferences("pulse_settings", MODE_PRIVATE);
+        heightScale = Math.max(70, Math.min(120, p.getInt("height",100)));
+        transparency = Math.max(40, Math.min(100,p.getInt("transparency",88)));
+        themeIndex = Math.max(0,Math.min(themes.length-1,p.getInt("theme",0)));
+        animations = p.getBoolean("animations",true);
+        corrections.clear();
+        corrections.put("превет","привет"); corrections.put("спосибо","спасибо");
+        corrections.put("пажалуйста","пожалуйста"); corrections.put("севодня","сегодня");
+        corrections.put("завтро","завтра"); corrections.put("привт","привет");
+        corrections.put("teh","the"); corrections.put("helo","hello");
+        corrections.put("thnaks","thanks"); corrections.put("recieve","receive");
         applyTheme();
     }
 
     private void saveSettings() {
-        getSharedPreferences("pulse_settings", MODE_PRIVATE)
-            .edit()
-            .putInt("height", heightScale)
-            .putInt("transparency", transparency)
-            .putInt("theme", themeIndex)
-            .putBoolean("animations", animations)
-            .apply();
+        getSharedPreferences("pulse_settings",MODE_PRIVATE).edit()
+            .putInt("height",heightScale).putInt("transparency",transparency)
+            .putInt("theme",themeIndex).putBoolean("animations",animations).apply();
     }
 
     private void applyTheme() {
-        int[] t = themes[themeIndex];
-
-        bg = t[0];
-        key = t[1];
-        accent = t[2];
-        ink = t[3];
-
-        bg = (bg & 0x00FFFFFF) |
-            ((int)(255 * transparency / 100f) << 24);
-
-        key = (key & 0x00FFFFFF) |
-            ((int)(255 * transparency * 0.85f / 100f) << 24);
+        int[] t=themes[themeIndex]; bg=t[0]; key=t[1]; accent=t[2]; ink=t[3];
+        bg=(bg&0x00FFFFFF)|((int)(255*transparency/100f)<<24);
+        key=(key&0x00FFFFFF)|((int)(255*transparency*0.85f/100f)<<24);
     }
 
-    private GradientDrawable round(
-        int color, int radius, int stroke, int width
-    ) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(color);
-        d.setCornerRadius(dp(radius));
-
-        if (width > 0) {
-            d.setStroke(dp(width), stroke);
-        }
-
+    private GradientDrawable round(int color,int radius,int stroke,int width) {
+        GradientDrawable d=new GradientDrawable(); d.setColor(color);
+        d.setCornerRadius(dp(radius)); if(width>0)d.setStroke(dp(width),stroke);
         return d;
     }
 
-    @Override
-    public View onCreateInputView() {
+    @Override public View onCreateInputView() {
         loadSettings();
-
-        root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(7), dp(8), dp(7), dp(32));
-        root.setBackground(round(bg, 25, 0x665D5676, 1));
-
-        build();
-        return root;
+        root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(7),dp(8),dp(7),dp(32));
+        root.setBackground(round(bg,25,0x665D5676,1));
+        build(); return root;
     }
 
     private void toggleLanguage() {
-        english = !english;
-        symbols = false;
-        currentWord = "";
-        build();
+        english=!english; symbols=false; currentWord=""; build();
     }
 
     private void build() {
+        if(root==null)return;
         root.removeAllViews();
+        LinearLayout tools=new LinearLayout(this); tools.setGravity(Gravity.CENTER_VERTICAL);
+        tools.addView(chip("PULSE",accent,0xFF211B32,null),new LinearLayout.LayoutParams(0,dp(38),1));
+        tools.addView(chip(english?"EN":"RU",key,ink,this::toggleLanguage),new LinearLayout.LayoutParams(dp(43),dp(38)));
+        tools.addView(chip("📋",key,ink,this::showClipboard),new LinearLayout.LayoutParams(dp(43),dp(38)));
+        tools.addView(chip("⚙",key,ink,this::showSettings),new LinearLayout.LayoutParams(dp(43),dp(38)));
+        tools.addView(chip("⌫",key,ink,this::delete),new LinearLayout.LayoutParams(dp(43),dp(38)));
+        root.addView(tools,new LinearLayout.LayoutParams(-1,dp(42)));
 
-        LinearLayout tools = new LinearLayout(this);
-        tools.setGravity(Gravity.CENTER_VERTICAL);
-
-        tools.addView(
-            chip("PULSE", accent, 0xFF211B32, null),
-            new LinearLayout.LayoutParams(0, dp(38), 1)
-        );
-
-        tools.addView(
-            chip(english ? "EN" : "RU", key, ink,
-                () -> toggleLanguage()),
-            new LinearLayout.LayoutParams(dp(43), dp(38))
-        );
-
-        tools.addView(
-            chip("📋", key, ink, () -> showClipboard()),
-            new LinearLayout.LayoutParams(dp(43), dp(38))
-        );
-
-        tools.addView(
-            chip("⚙", key, ink, () -> showSettings()),
-            new LinearLayout.LayoutParams(dp(43), dp(38))
-        );
-
-        tools.addView(
-            chip("⌫", key, ink, () -> delete()),
-            new LinearLayout.LayoutParams(dp(43), dp(38))
-        );
-
-        root.addView(tools,
-            new LinearLayout.LayoutParams(-1, dp(42)));
-
-        suggestionBar = new LinearLayout(this);
-        suggestionBar.setGravity(Gravity.CENTER);
-
-        root.addView(suggestionBar,
-            new LinearLayout.LayoutParams(-1, dp(34)));
-
+        suggestionBar=new LinearLayout(this); suggestionBar.setGravity(Gravity.CENTER);
+        root.addView(suggestionBar,new LinearLayout.LayoutParams(-1,dp(34)));
         updateSuggestions();
 
-        String[] rows;
+        String[] rows=symbols?new String[]{"1234567890","@#$%&*-+()","!?:;'/\""}:
+            english?new String[]{"qwertyuiop","asdfghjkl","zxcvbnm"}:
+            new String[]{"йцукенгшщзх","фывапролджэ","ячсмитьбю"};
+        String[] numbers={"1","2","3","4","5","6","7","8","9","0"};
 
-        if (symbols) {
-            rows = new String[]{
-                "1234567890",
-                "@#$%&*-+()",
-                "!?:;'/\""
-            };
-        } else if (english) {
-            rows = new String[]{
-                "qwertyuiop",
-                "asdfghjkl",
-                "zxcvbnm"
-            };
-        } else {
-            rows = new String[]{
-                "йцукенгшщзх",
-                "фывапролджэ",
-                "ячсмитьбю"
-            };
-        }
-
-        String[] numbers = {
-            "1","2","3","4","5",
-            "6","7","8","9","0"
-        };
-
-        for (int r = 0; r < rows.length; r++) {
-            LinearLayout line = new LinearLayout(this);
-            line.setGravity(Gravity.CENTER);
-
-            for (int i = 0; i < rows[r].length(); i++) {
-                final String value = rows[r].substring(i, i + 1);
-
-                TextView t = keyView(value,
-                    () -> type(value));
-
-                if (r == 0 && !symbols && i < numbers.length) {
-                    final String number = numbers[i];
-
-                    t.setOnLongClickListener(v -> {
-                        type(number);
-                        return true;
-                    });
+        for(int r=0;r<rows.length;r++){
+            LinearLayout line=new LinearLayout(this); line.setGravity(Gravity.CENTER);
+            for(int i=0;i<rows[r].length();i++){
+                final String value=rows[r].substring(i,i+1);
+                TextView t=keyView(value,()->type(value));
+                if(r==0&&!symbols&&i<numbers.length){
+                    final String number=numbers[i];
+                    t.setOnLongClickListener(v->{type(number);return true;});
                 }
-
-                LinearLayout.LayoutParams p =
-                    new LinearLayout.LayoutParams(
-                        0, dp(49 * heightScale / 100f), 1
-                    );
-
-                p.setMargins(dp(2), dp(3), dp(2), dp(3));
-                line.addView(t, p);
+                LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(49*heightScale/100f),1);
+                p.setMargins(dp(2),dp(3),dp(2),dp(3)); line.addView(t,p);
             }
-
-            root.addView(line,
-                new LinearLayout.LayoutParams(
-                    -1, dp(55 * heightScale / 100f)
-                ));
+            root.addView(line,new LinearLayout.LayoutParams(-1,dp(55*heightScale/100f)));
         }
 
-        LinearLayout bottom = new LinearLayout(this);
-        bottom.setGravity(Gravity.CENTER_VERTICAL);
-
-        bottom.addView(
-            chip("?123", key, ink, () -> {
-                symbols = !symbols;
-                build();
-            }),
-            new LinearLayout.LayoutParams(dp(53), dp(46))
-        );
-
-        bottom.addView(
-            chip("😀", key, ink, () -> showEmojiPicker()),
-            new LinearLayout.LayoutParams(dp(45), dp(46))
-        );
-
-        TextView space = chip(
-            english ? "English" : "Русский",
-            key, ink, null
-        );
-
-        space.setTextSize(14);
-
-        LinearLayout.LayoutParams spaceParams =
-            new LinearLayout.LayoutParams(0, dp(46), 1);
-
-        spaceParams.setMargins(dp(3), 0, dp(3), 0);
-        bottom.addView(space, spaceParams);
-
-        space.setOnTouchListener((v, event) -> {
-            switch (event.getAction()) {
-                case MotionEvent.ACTION_DOWN:
-                    downX = event.getX();
-                    return true;
-
+        LinearLayout bottom=new LinearLayout(this); bottom.setGravity(Gravity.CENTER_VERTICAL);
+        bottom.addView(chip("?123",key,ink,()->{symbols=!symbols;currentWord="";build();}),
+            new LinearLayout.LayoutParams(dp(53),dp(46)));
+        bottom.addView(chip("😀",key,ink,this::showEmojiPicker),new LinearLayout.LayoutParams(dp(45),dp(46)));
+        TextView space=chip(english?"English":"Русский",key,ink,null); space.setTextSize(14);
+        LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,dp(46),1);
+        sp.setMargins(dp(3),0,dp(3),0); bottom.addView(space,sp);
+        space.setOnTouchListener((v,event)->{
+            switch(event.getAction()){
+                case MotionEvent.ACTION_DOWN: downX=event.getX(); return true;
                 case MotionEvent.ACTION_UP:
-                    float dx = event.getX() - downX;
-
-                    if (Math.abs(dx) > dp(35)) {
-                        toggleLanguage();
-                    } else {
-                        type(" ");
-                    }
+                    if(Math.abs(event.getX()-downX)>dp(35))toggleLanguage(); else type(" ");
                     return true;
-
-                case MotionEvent.ACTION_CANCEL:
-                    return true;
+                case MotionEvent.ACTION_CANCEL:return true;
+                default:return true;
             }
-            return true;
         });
-
-        bottom.addView(
-            chip("🌐", key, ink,
-                () -> toggleLanguage()),
-            new LinearLayout.LayoutParams(dp(43), dp(46))
-        );
-
-        bottom.addView(
-            chip(",", key, ink, () -> type(",")),
-            new LinearLayout.LayoutParams(dp(35), dp(46))
-        );
-
-        bottom.addView(
-            chip("↵", accent, 0xFF211B32,
-                () -> type("\n")),
-            new LinearLayout.LayoutParams(dp(45), dp(46))
-        );
-
-        root.addView(bottom,
-            new LinearLayout.LayoutParams(-1, dp(51)));
+        bottom.addView(chip("🌐",key,ink,this::toggleLanguage),new LinearLayout.LayoutParams(dp(43),dp(46)));
+        bottom.addView(chip(",",key,ink,()->type(",")),new LinearLayout.LayoutParams(dp(35),dp(46)));
+        bottom.addView(chip("↵",accent,0xFF211B32,()->type("\n")),new LinearLayout.LayoutParams(dp(45),dp(46)));
+        root.addView(bottom,new LinearLayout.LayoutParams(-1,dp(51)));
     }
 
     private void showEmojiPicker() {
-        GridView grid = new GridView(this);
-
-        grid.setNumColumns(6);
-        grid.setPadding(dp(8), dp(8), dp(8), dp(8));
-        grid.setVerticalSpacing(dp(5));
-        grid.setHorizontalSpacing(dp(5));
-
-        grid.setAdapter(new BaseAdapter() {
-            @Override
-            public int getCount() {
-                return emojis.length;
-            }
-
-            @Override
-            public Object getItem(int position) {
-                return emojis[position];
-            }
-
-            @Override
-            public long getItemId(int position) {
-                return position;
-            }
-
-            @Override
-            public View getView(
-                int position, View convertView,
-                android.view.ViewGroup parent
-            ) {
-                TextView item = new TextView(
-                    PulseInputMethodService.this
-                );
-
-                item.setText(emojis[position]);
-                item.setTextSize(27);
-                item.setGravity(Gravity.CENTER);
-
-                item.setLayoutParams(
-                    new AbsListView.LayoutParams(
-                        dp(48), dp(48)
-                    )
-                );
-
-                return item;
-            }
-        });
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-            .setTitle("PULSE EMOJI")
-            .setView(grid)
-            .setNegativeButton("Закрыть", null)
-            .create();
-
-        grid.setOnItemClickListener(
-            (parent, view, position, id) -> {
-                type(emojis[position]);
-                dialog.dismiss();
-            }
-        );
-
-        dialog.show();
+        try {
+            GridView grid=new GridView(this); grid.setNumColumns(6);
+            grid.setPadding(dp(8),dp(8),dp(8),dp(8));
+            grid.setVerticalSpacing(dp(5)); grid.setHorizontalSpacing(dp(5));
+            grid.setAdapter(new BaseAdapter(){
+                @Override public int getCount(){return emojis.length;}
+                @Override public Object getItem(int p){return emojis[p];}
+                @Override public long getItemId(int p){return p;}
+                @Override public View getView(int p,View convert,android.view.ViewGroup parent){
+                    TextView item=convert instanceof TextView?(TextView)convert:new TextView(PulseInputMethodService.this);
+                    item.setText(emojis[p]); item.setTextSize(27); item.setGravity(Gravity.CENTER);
+                    item.setLayoutParams(new AbsListView.LayoutParams(dp(48),dp(48))); return item;
+                }
+            });
+            AlertDialog dialog=new AlertDialog.Builder(this).setTitle("PULSE EMOJI")
+                .setView(grid).setNegativeButton("Закрыть",null).create();
+            grid.setOnItemClickListener((parent,view,pos,id)->{type(emojis[pos]);dialog.dismiss();});
+            dialog.show();
+        } catch(Exception e) {
+            Toast.makeText(this,"Не удалось открыть эмодзи",Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void updateSuggestions() {
-        if (suggestionBar == null) return;
-
-        suggestionBar.removeAllViews();
-
-        if (currentWord.length() < 2) return;
-
-        int count = 0;
-        String prefix = currentWord.toLowerCase();
-
-        for (String word : dictionary) {
-            if (word.startsWith(prefix) &&
-                !word.equals(prefix)) {
-
-                final String candidate = word;
-
-                TextView suggestion = chip(
-                    candidate, key, ink,
-                    () -> replaceWord(candidate)
-                );
-
-                suggestion.setTextSize(13);
-
-                suggestionBar.addView(
-                    suggestion,
-                    new LinearLayout.LayoutParams(
-                        0, dp(32), 1
-                    )
-                );
-
-                count++;
-
-                if (count >= 3) break;
-            }
+        if(suggestionBar==null)return; suggestionBar.removeAllViews();
+        if(currentWord.length()<2)return;
+        int count=0; String prefix=currentWord.toLowerCase();
+        for(String word:dictionary)if(word.startsWith(prefix)&&!word.equals(prefix)){
+            final String candidate=word;
+            TextView s=chip(candidate,key,ink,()->replaceWord(candidate)); s.setTextSize(13);
+            suggestionBar.addView(s,new LinearLayout.LayoutParams(0,dp(32),1));
+            if(++count>=3)break;
         }
     }
 
     private void replaceWord(String replacement) {
-        InputConnection c = getCurrentInputConnection();
-
-        if (c == null || currentWord.isEmpty()) return;
-
-        c.deleteSurroundingText(currentWord.length(), 0);
-        c.commitText(replacement, 1);
-
-        currentWord = replacement;
-        updateSuggestions();
+        InputConnection c=getCurrentInputConnection();
+        if(c==null||currentWord.isEmpty())return;
+        c.deleteSurroundingText(currentWord.length(),0); c.commitText(replacement,1);
+        currentWord=replacement; updateSuggestions();
     }
 
     private void type(String value) {
-        InputConnection c = getCurrentInputConnection();
-        if (c == null) return;
-
-        if (value.equals(" ")) {
-            String corrected = corrections.get(
-                currentWord.toLowerCase()
-            );
-
-            if (corrected != null && !currentWord.isEmpty()) {
-                c.deleteSurroundingText(currentWord.length(), 0);
-                c.commitText(corrected + " ", 1);
-            } else {
-                c.commitText(" ", 1);
-            }
-
-            currentWord = "";
-            updateSuggestions();
-            return;
+        InputConnection c=getCurrentInputConnection(); if(c==null)return;
+        if(" ".equals(value)){
+            String corrected=corrections.get(currentWord.toLowerCase());
+            if(corrected!=null&&!currentWord.isEmpty()){
+                c.deleteSurroundingText(currentWord.length(),0); c.commitText(corrected+" ",1);
+            } else c.commitText(" ",1);
+            currentWord=""; updateSuggestions(); return;
         }
-
-        c.commitText(value, 1);
-
-        if (value.length() == 1 &&
-            Character.isLetter(value.charAt(0))) {
-            currentWord += value;
-        } else {
-            currentWord = "";
-        }
-
+        c.commitText(value,1);
+        if(value.length()==1&&Character.isLetter(value.charAt(0)))currentWord+=value;
+        else currentWord="";
         updateSuggestions();
     }
 
     private void delete() {
-        InputConnection c = getCurrentInputConnection();
-
-        if (c != null) {
-            c.deleteSurroundingText(1, 0);
-
-            if (!currentWord.isEmpty()) {
-                currentWord = currentWord.substring(
-                    0, currentWord.length() - 1
-                );
-            }
-
+        InputConnection c=getCurrentInputConnection();
+        if(c!=null){
+            c.deleteSurroundingText(1,0);
+            if(!currentWord.isEmpty())currentWord=currentWord.substring(0,currentWord.length()-1);
             updateSuggestions();
         }
     }
 
     private void showClipboard() {
-    try {
-        ClipboardManager manager =
-            (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-
-        if (manager == null || !manager.hasPrimaryClip()) {
-            android.widget.Toast.makeText(
-                this, "Буфер обмена пуст",
-                android.widget.Toast.LENGTH_SHORT
-            ).show();
-            return;
+        try {
+            ClipboardManager manager=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+            if(manager==null||!manager.hasPrimaryClip()){
+                Toast.makeText(this,"Буфер обмена пуст",Toast.LENGTH_SHORT).show(); return;
+            }
+            ClipData clip=manager.getPrimaryClip();
+            if(clip==null||clip.getItemCount()==0)return;
+            CharSequence copied=clip.getItemAt(0).coerceToText(this);
+            if(copied!=null)type(copied.toString());
+        } catch(Exception e) {
+            Toast.makeText(this,"Ошибка буфера обмена",Toast.LENGTH_SHORT).show();
         }
-
-        ClipData clip = manager.getPrimaryClip();
-
-        if (clip == null || clip.getItemCount() == 0) return;
-
-        CharSequence text =
-            clip.getItemAt(0).coerceToText(this);
-
-        if (text != null) type(text.toString());
-
-    } catch (Exception e) {
-        android.widget.Toast.makeText(
-            this, "Ошибка буфера обмена",
-            android.widget.Toast.LENGTH_SHORT
-        ).show();
-    }
-    }
-
-        ClipData clip = manager.getPrimaryClip();
-
-        if (clip == null || clip.getItemCount() == 0) return;
-
-        String[] entries = new String[clip.getItemCount()];
-
-        for (int i = 0; i < clip.getItemCount(); i++) {
-            CharSequence text =
-                clip.getItemAt(i).coerceToText(this);
-
-            entries[i] = text == null ? "" : text.toString();
-        }
-
-        new AlertDialog.Builder(this)
-            .setTitle("PULSE Clipboard")
-            .setItems(entries, (dialog, which) -> {
-                type(entries[which]);
-            })
-            .setNegativeButton("Закрыть", null)
-            .show();
     }
 
     private void showSettings() {
-    try {
-        android.content.Intent intent =
-            new android.content.Intent(this, SettingsActivity.class);
-
-        intent.addFlags(
-            android.content.Intent.FLAG_ACTIVITY_NEW_TASK
-        );
-
-        startActivity(intent);
-
-    } catch (Exception e) {
-        android.widget.Toast.makeText(
-            this,
-            "Не удалось открыть настройки",
-            android.widget.Toast.LENGTH_SHORT
-        ).show();
-    }
+        try {
+            android.content.Intent intent=new android.content.Intent(this,SettingsActivity.class);
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch(Exception e) {
+            Toast.makeText(this,"Не удалось открыть настройки",Toast.LENGTH_SHORT).show();
+        }
     }
 
-                public void onStartTrackingTouch(SeekBar bar) {}
-                public void onStopTrackingTouch(SeekBar bar) {}
-            }
-        );
-
-        transparencySeek.setOnSeekBarChangeListener(
-            new SeekBar.OnSeekBarChangeListener() {
-                public void onProgressChanged(
-                    SeekBar bar, int progress, boolean user
-                ) {
-                    transparencyLabel.setText(
-                        "Непрозрачность: " +
-                        (progress + 40) + "%"
-                    );
-                }
-
-                public void onStartTrackingTouch(SeekBar bar) {}
-                public void onStopTrackingTouch(SeekBar bar) {}
-            }
-        );
-
-        new AlertDialog.Builder(this)
-            .setTitle("PULSE SETTINGS")
-            .setView(panel)
-            .setPositiveButton("Сохранить", (dialog, which) -> {
-                heightScale = heightSeek.getProgress() + 70;
-                transparency =
-                    transparencySeek.getProgress() + 40;
-
-                saveSettings();
-                applyTheme();
-                build();
-            })
-            .setNeutralButton("Следующая тема", (dialog, which) -> {
-                themeIndex = (themeIndex + 1) % themes.length;
-                applyTheme();
-                saveSettings();
-                build();
-            })
-            .setNegativeButton(
-                animations ? "Отключить анимации" :
-                    "Включить анимации",
-                (dialog, which) -> {
-                    animations = !animations;
-                    saveSettings();
-                }
-            )
-            .show();
+    private TextView keyView(String text,Runnable action) {
+        TextView t=chip(text,key,ink,action); t.setTextSize(20);
+        t.setTypeface(Typeface.DEFAULT,Typeface.BOLD); return t;
     }
 
-    private TextView keyView(String text, Runnable action) {
-        TextView t = chip(text, key, ink, action);
-        t.setTextSize(20);
-        t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        return t;
-    }
-
-    private TextView chip(
-        String text, int color, int foreground, Runnable action
-    ) {
-        TextView t = new TextView(this);
-
-        t.setText(text);
-        t.setTextColor(foreground);
-        t.setTextSize(15);
-        t.setGravity(Gravity.CENTER);
-        t.setBackground(round(color, 15, 0x446F6688, 1));
-
-        t.setOnClickListener(v -> {
-            if (animations) {
-                t.animate()
-                    .scaleX(0.94f)
-                    .scaleY(0.94f)
-                    .setDuration(65)
-                    .withEndAction(() ->
-                        t.animate()
-                            .scaleX(1f)
-                            .scaleY(1f)
-                            .setDuration(80)
-                            .start()
-                    )
-                    .start();
-            }
-
-            if (action != null) action.run();
+    private TextView chip(String text,int color,int foreground,Runnable action) {
+        TextView t=new TextView(this); t.setText(text); t.setTextColor(foreground);
+        t.setTextSize(15); t.setGravity(Gravity.CENTER);
+        t.setBackground(round(color,15,0x446F6688,1));
+        t.setOnClickListener(v->{
+            if(animations)t.animate().scaleX(0.94f).scaleY(0.94f).setDuration(65)
+                .withEndAction(()->t.animate().scaleX(1f).scaleY(1f).setDuration(80).start()).start();
+            if(action!=null)action.run();
         });
-
         return t;
     }
 }
