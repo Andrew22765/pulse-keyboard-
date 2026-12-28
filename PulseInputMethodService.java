@@ -506,18 +506,34 @@ public class PulseInputMethodService extends InputMethodService {
     }
 
     private void showClipboard() {
+    try {
         ClipboardManager manager =
-            (ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+            (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
 
-        if (manager == null ||
-            !manager.hasPrimaryClip()) {
-            new AlertDialog.Builder(this)
-                .setTitle("PULSE Clipboard")
-                .setMessage("Буфер обмена пуст")
-                .setPositiveButton("OK", null)
-                .show();
+        if (manager == null || !manager.hasPrimaryClip()) {
+            android.widget.Toast.makeText(
+                this, "Буфер обмена пуст",
+                android.widget.Toast.LENGTH_SHORT
+            ).show();
             return;
         }
+
+        ClipData clip = manager.getPrimaryClip();
+
+        if (clip == null || clip.getItemCount() == 0) return;
+
+        CharSequence text =
+            clip.getItemAt(0).coerceToText(this);
+
+        if (text != null) type(text.toString());
+
+    } catch (Exception e) {
+        android.widget.Toast.makeText(
+            this, "Ошибка буфера обмена",
+            android.widget.Toast.LENGTH_SHORT
+        ).show();
+    }
+    }
 
         ClipData clip = manager.getPrimaryClip();
 
@@ -542,39 +558,24 @@ public class PulseInputMethodService extends InputMethodService {
     }
 
     private void showSettings() {
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(20), dp(12), dp(20), dp(8));
+    try {
+        android.content.Intent intent =
+            new android.content.Intent(this, SettingsActivity.class);
 
-        TextView heightLabel = new TextView(this);
-        heightLabel.setText("Высота: " + heightScale + "%");
-        panel.addView(heightLabel);
-
-        SeekBar heightSeek = new SeekBar(this);
-        heightSeek.setMax(60);
-        heightSeek.setProgress(heightScale - 70);
-        panel.addView(heightSeek);
-
-        TextView transparencyLabel = new TextView(this);
-        transparencyLabel.setText(
-            "Непрозрачность: " + transparency + "%"
+        intent.addFlags(
+            android.content.Intent.FLAG_ACTIVITY_NEW_TASK
         );
-        panel.addView(transparencyLabel);
 
-        SeekBar transparencySeek = new SeekBar(this);
-        transparencySeek.setMax(60);
-        transparencySeek.setProgress(transparency - 40);
-        panel.addView(transparencySeek);
+        startActivity(intent);
 
-        heightSeek.setOnSeekBarChangeListener(
-            new SeekBar.OnSeekBarChangeListener() {
-                public void onProgressChanged(
-                    SeekBar bar, int progress, boolean user
-                ) {
-                    heightLabel.setText(
-                        "Высота: " + (progress + 70) + "%"
-                    );
-                }
+    } catch (Exception e) {
+        android.widget.Toast.makeText(
+            this,
+            "Не удалось открыть настройки",
+            android.widget.Toast.LENGTH_SHORT
+        ).show();
+    }
+    }
 
                 public void onStartTrackingTouch(SeekBar bar) {}
                 public void onStopTrackingTouch(SeekBar bar) {}
