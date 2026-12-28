@@ -248,7 +248,7 @@ public class PulseInputMethodService extends InputMethodService {
                 TextView t = keyView(value,
                     () -> type(value));
 
-                if (r == 0 && !symbols) {
+                if (r == 0 && !symbols && i < numbers.length) {
                     final String number = numbers[i];
 
                     t.setOnLongClickListener(v -> {
