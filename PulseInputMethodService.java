@@ -274,7 +274,7 @@ public class PulseInputMethodService extends InputMethodService {
 
         LinearLayout bottom = new LinearLayout(this);
         bottom.setGravity(Gravity.CENTER_VERTICAL);
-
+        bottom.setPadding(0, 0, dp(40), 0);
         bottom.addView(
             chip("?123", key, ink, () -> {
                 symbols = !symbols;
